@@ -110,3 +110,20 @@ func (r *usageStatsRepository) ResetPeriod(ctx context.Context, userID uuid.UUID
 
 	return nil
 }
+
+func (r *usageStatsRepository) IncrementRequests(ctx context.Context, userID uuid.UUID, count int) error {
+	query := `
+		INSERT INTO usage_stats (user_id, requests_used, files_used, storage_used, period_start, period_end, updated_at)
+		VALUES ($1, $2, 0, 0, NOW(), NOW() + INTERVAL '1 month', NOW())
+		ON CONFLICT (user_id) DO UPDATE SET
+			requests_used = usage_stats.requests_used + $2,
+			updated_at = NOW()
+	`
+
+	_, err := r.db.DB().ExecContext(ctx, query, userID, count)
+	if err != nil {
+		return fmt.Errorf("failed to increment requests: %w", err)
+	}
+
+	return nil
+}

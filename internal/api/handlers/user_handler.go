@@ -26,6 +26,19 @@ func NewUserHandler(userRepo repository.UserRepository, authService *service.Aut
 }
 
 // GetUser gets a user by ID
+// @Summary      Get user by ID
+// @Description  Retrieve user information by ID (users can only access their own profile)
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "User ID"
+// @Success      200  {object}  map[string]interface{}  "User retrieved successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid user ID"
+// @Failure      403  {object}  map[string]interface{}  "Forbidden"
+// @Failure      404  {object}  map[string]interface{}  "User not found"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /users/{id} [get]
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -55,6 +68,19 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateUser updates a user
+// @Summary      Update user
+// @Description  Update user information (users can only update their own profile)
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "User ID"
+// @Param        request body object true "User update request" SchemaExample({"name": "Updated Name"})
+// @Success      200  {object}  map[string]interface{}  "User updated successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid request"
+// @Failure      403  {object}  map[string]interface{}  "Forbidden"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /users/{id} [put]
 func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -100,6 +126,18 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteUser deletes a user
+// @Summary      Delete user
+// @Description  Delete user account (users can only delete their own account)
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "User ID"
+// @Success      200  {object}  map[string]interface{}  "User deleted successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid user ID"
+// @Failure      403  {object}  map[string]interface{}  "Forbidden"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /users/{id} [delete]
 func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -123,5 +161,54 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Account deleted successfully",
+	})
+}
+
+// SearchUsers searches for users by email (for adding to organizations)
+// @Summary      Search users by email
+// @Description  Search for users by email address (for adding to organizations)
+// @Tags         users
+// @Accept       json
+// @Produce      json
+// @Param        email query string true "Email address"
+// @Success      200  {object}  map[string]interface{}  "User found"
+// @Failure      400  {object}  map[string]interface{}  "Email parameter required"
+// @Failure      404  {object}  map[string]interface{}  "User not found"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /users/search [get]
+func (h *UserHandler) SearchUsers(w http.ResponseWriter, r *http.Request) {
+	email := r.URL.Query().Get("email")
+	if email == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error": map[string]interface{}{
+				"code":    "INVALID_REQUEST",
+				"message": "Email parameter is required",
+			},
+		})
+		return
+	}
+
+	user, err := h.userRepo.GetByEmail(r.Context(), email)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error": map[string]interface{}{
+				"code":    "USER_NOT_FOUND",
+				"message": "User not found",
+			},
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"data":    user,
 	})
 }

@@ -111,17 +111,6 @@ func ObservabilityMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// responseWriter wraps http.ResponseWriter to capture status code
-type responseWriter struct {
-	http.ResponseWriter
-	statusCode int
-}
-
-func (rw *responseWriter) WriteHeader(code int) {
-	rw.statusCode = code
-	rw.ResponseWriter.WriteHeader(code)
-}
-
 // OTelHTTPHandler wraps handler with OpenTelemetry HTTP instrumentation
 func OTelHTTPHandler(handler http.Handler, operation string) http.Handler {
 	return otelhttp.NewHandler(

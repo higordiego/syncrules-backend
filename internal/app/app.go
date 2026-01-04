@@ -64,8 +64,8 @@ func NewApp(cfg *config.Config) (*App, error) {
 
 // initObservability initializes logging, tracing, and metrics
 func (a *App) initObservability() error {
-	// Initialize structured logger
-	if err := observability.InitLogger(a.config.LogLevel, a.config.Environment); err != nil {
+	// Initialize structured logger with standard fields
+	if err := observability.InitLogger("syncrules-backend", a.config.Version, a.config.LogLevel, a.config.Environment); err != nil {
 		return fmt.Errorf("failed to initialize logger: %w", err)
 	}
 	a.cleanup = append(a.cleanup, func() {
@@ -73,18 +73,17 @@ func (a *App) initObservability() error {
 	})
 
 	observability.Logger.Info("Starting application",
-		zap.String("environment", a.config.Environment),
 		zap.Int("port", a.config.Port),
 	)
 
-	// Initialize tracing
-	traceCleanup, err := observability.InitTracing("syncrules-backend", a.config.JaegerURL, a.config.OTLPEndpoint, a.config.OTLPInsecure)
+	// Initialize tracing (Jaeger only - pull-based collection)
+	traceCleanup, err := observability.InitTracing("syncrules-backend", a.config.JaegerURL)
 	if err != nil {
 		return fmt.Errorf("failed to initialize tracing: %w", err)
 	}
 	a.cleanup = append(a.cleanup, traceCleanup)
 
-	// Initialize metrics
+	// Initialize metrics (Prometheus - pull-based collection)
 	_, err = observability.InitMetrics("syncrules-backend")
 	if err != nil {
 		return fmt.Errorf("failed to initialize metrics: %w", err)
@@ -92,7 +91,7 @@ func (a *App) initObservability() error {
 
 	observability.Logger.Info("Observability initialized",
 		zap.String("jaeger_url", a.config.JaegerURL),
-		zap.String("otlp_endpoint", a.config.OTLPEndpoint),
+		zap.String("note", "Traces and metrics are pull-based only - no data is sent externally"),
 	)
 
 	return nil
@@ -154,65 +153,112 @@ func (a *App) initServices() {
 
 // Repositories holds all repository instances
 type Repositories struct {
-	User          repository.UserRepository
-	Document      repository.DocumentRepository
-	MCPKey        repository.MCPKeyRepository
-	Activity      repository.ActivityRepository
-	IDEConnection repository.IDEConnectionRepository
-	MCPSettings   repository.MCPSettingsRepository
-	UsageStats    repository.UsageStatsRepository
-	AuditLog      repository.AuditLogRepository
+	User              repository.UserRepository
+	Account           repository.AccountRepository
+	Project           repository.ProjectRepository
+	Folder            repository.FolderRepository
+	Rule              repository.RuleRepository
+	ProjectPermission repository.ProjectPermissionRepository
+	FolderPermission  repository.FolderPermissionRepository
+	Group             repository.GroupRepository
+	Invite            repository.InviteRepository
+	Document          repository.DocumentRepository
+	MCPKey            repository.MCPKeyRepository
+	Activity          repository.ActivityRepository
+	IDEConnection     repository.IDEConnectionRepository
+	MCPSettings       repository.MCPSettingsRepository
+	UsageStats        repository.UsageStatsRepository
 }
 
 // initRepositories initializes all repositories
 func (a *App) initRepositories() *Repositories {
 	return &Repositories{
-		User:          repository.NewUserRepository(a.db),
-		Document:      repository.NewDocumentRepository(a.db),
-		MCPKey:        repository.NewMCPKeyRepository(a.db),
-		Activity:      repository.NewActivityRepository(a.db),
-		IDEConnection: repository.NewIDEConnectionRepository(a.db),
-		MCPSettings:   repository.NewMCPSettingsRepository(a.db),
-		UsageStats:    repository.NewUsageStatsRepository(a.db),
-		AuditLog:      repository.NewAuditLogRepository(a.db),
+		User:              repository.NewUserRepository(a.db),
+		Account:           repository.NewAccountRepository(a.db),
+		Project:           repository.NewProjectRepository(a.db),
+		Folder:            repository.NewFolderRepository(a.db),
+		Rule:              repository.NewRuleRepository(a.db),
+		ProjectPermission: repository.NewProjectPermissionRepository(a.db),
+		FolderPermission:  repository.NewFolderPermissionRepository(a.db),
+		Group:             repository.NewGroupRepository(a.db),
+		Invite:            repository.NewInviteRepository(a.db),
+		Document:          repository.NewDocumentRepository(a.db),
+		MCPKey:            repository.NewMCPKeyRepository(a.db),
+		Activity:          repository.NewActivityRepository(a.db),
+		IDEConnection:     repository.NewIDEConnectionRepository(a.db),
+		MCPSettings:       repository.NewMCPSettingsRepository(a.db),
+		UsageStats:        repository.NewUsageStatsRepository(a.db),
 	}
 }
 
 // Services holds all service instances
 type Services struct {
-	Audit    *service.AuditService
-	Auth     *service.AuthService
-	Document *service.DocumentService
-	MCPKey   *service.MCPKeyService
-	Activity *service.ActivityService
-	Sync     *service.SyncService
-	Usage    *service.UsageService
+	Auth              *service.AuthService
+	Account           *service.AccountService
+	Project           *service.ProjectService
+	Folder            *service.FolderService
+	Rule              *service.RuleService
+	ProjectPermission *service.ProjectPermissionService
+	FolderPermission  *service.FolderPermissionService
+	Group             *service.GroupService
+	Invite            *service.InviteService
+	Document          *service.DocumentService
+	MCPKey            *service.MCPKeyService
+	Activity          *service.ActivityService
+	Sync              *service.SyncService
+	Usage             *service.UsageService
 }
 
 // initServicesFromRepos initializes all services from repositories
 func (a *App) initServicesFromRepos(repos *Repositories) *Services {
+	// Initialize services that don't depend on others first
+
+	accountSvc := service.NewAccountService(repos.Account, repos.User)
+	groupSvc := service.NewGroupService(repos.Group, repos.Account, repos.User)
+	inviteSvc := service.NewInviteService(repos.Invite, repos.Account, repos.Group, repos.User, accountSvc, groupSvc)
+
+	folderSvc := service.NewFolderService(repos.Folder, repos.Project, repos.Account, repos.Rule)
+	ruleSvc := service.NewRuleService(repos.Rule, repos.Folder, repos.Project)
+	projectPermissionSvc := service.NewProjectPermissionService(repos.ProjectPermission, repos.Project, repos.Account)
+	folderPermissionSvc := service.NewFolderPermissionService(repos.FolderPermission, repos.Folder, repos.Project, repos.User, repos.Group)
+
 	return &Services{
-		Audit:    service.NewAuditService(repos.AuditLog),
-		Auth:     service.NewAuthService(repos.User, a.config),
-		Document: service.NewDocumentService(repos.Document, repos.Activity, repos.UsageStats, repos.User, a.config, a.storage),
-		MCPKey:   service.NewMCPKeyService(repos.MCPKey, repos.Activity, a.config),
-		Activity: service.NewActivityService(repos.Activity, repos.UsageStats),
-		Sync:     service.NewSyncService(repos.IDEConnection, repos.MCPSettings, repos.Document, repos.Activity, a.config),
-		Usage:    service.NewUsageService(repos.UsageStats, repos.User, repos.Document),
+
+		Auth:              service.NewAuthService(repos.User, repos.Account, inviteSvc, a.config),
+		Account:           accountSvc,
+		Project:           service.NewProjectService(repos.Project, repos.Account, repos.Folder, repos.ProjectPermission),
+		Folder:            folderSvc,
+		Rule:              ruleSvc,
+		ProjectPermission: projectPermissionSvc,
+		FolderPermission:  folderPermissionSvc,
+		Group:             groupSvc,
+		Invite:            inviteSvc,
+		Document:          service.NewDocumentService(repos.Document, repos.Activity, repos.UsageStats, repos.User, a.config, a.storage),
+		MCPKey:            service.NewMCPKeyService(repos.MCPKey, repos.Project, repos.Activity, a.config),
+		Activity:          service.NewActivityService(repos.Activity, repos.UsageStats),
+		Sync:              service.NewSyncService(repos.IDEConnection, repos.MCPSettings, repos.Document, repos.Activity, a.config),
+		Usage:             service.NewUsageService(repos.UsageStats, repos.User, repos.Document, repos.Rule, repos.Folder, repos.Activity),
 	}
 }
 
 // Handlers holds all handler instances
 type Handlers struct {
-	Auth     *handlers.AuthHandler
-	User     *handlers.UserHandler
-	Document *handlers.DocumentHandler
-	MCPKey   *handlers.MCPKeyHandler
-	Activity *handlers.ActivityHandler
-	Sync     *handlers.SyncHandler
-	Usage    *handlers.UsageHandler
-	Plan     *handlers.PlanHandler
-	Audit    *handlers.AuditHandler
+	Auth              *handlers.AuthHandler
+	User              *handlers.UserHandler
+	Account           *handlers.AccountHandler
+	Project           *handlers.ProjectHandler
+	Folder            *handlers.FolderHandler
+	Rule              *handlers.RuleHandler
+	ProjectPermission *handlers.ProjectPermissionHandler
+	FolderPermission  *handlers.FolderPermissionHandler
+	Group             *handlers.GroupHandler
+	Invite            *handlers.InviteHandler
+	Document          *handlers.DocumentHandler
+	MCPKey            *handlers.MCPKeyHandler
+	Activity          *handlers.ActivityHandler
+	Sync              *handlers.SyncHandler
+	Usage             *handlers.UsageHandler
+	Plan              *handlers.PlanHandler
 }
 
 // initHandlers initializes all handlers from services
@@ -220,15 +266,22 @@ func (a *App) initHandlers(services *Services) *Handlers {
 	repos := a.initRepositories()
 
 	return &Handlers{
-		Auth:     handlers.NewAuthHandler(services.Auth),
-		User:     handlers.NewUserHandler(repos.User, services.Auth),
-		Document: handlers.NewDocumentHandler(services.Document, services.Auth),
-		MCPKey:   handlers.NewMCPKeyHandler(services.MCPKey, services.Auth),
-		Activity: handlers.NewActivityHandler(services.Activity, services.Auth),
-		Sync:     handlers.NewSyncHandler(services.Sync, services.Auth),
-		Usage:    handlers.NewUsageHandler(services.Usage, services.Auth),
-		Plan:     handlers.NewPlanHandler(services.Auth),
-		Audit:    handlers.NewAuditHandler(services.Audit, services.Auth),
+		Auth:              handlers.NewAuthHandler(services.Auth),
+		User:              handlers.NewUserHandler(repos.User, services.Auth),
+		Account:           handlers.NewAccountHandler(services.Account),
+		Project:           handlers.NewProjectHandler(services.Project),
+		Folder:            handlers.NewFolderHandler(services.Folder),
+		Rule:              handlers.NewRuleHandler(services.Rule),
+		ProjectPermission: handlers.NewProjectPermissionHandler(services.ProjectPermission),
+		FolderPermission:  handlers.NewFolderPermissionHandler(services.FolderPermission),
+		Group:             handlers.NewGroupHandler(services.Group),
+		Invite:            handlers.NewInviteHandler(services.Invite),
+		Document:          handlers.NewDocumentHandler(services.Document, services.Auth),
+		MCPKey:            handlers.NewMCPKeyHandler(services.MCPKey, services.Auth),
+		Activity:          handlers.NewActivityHandler(services.Activity, services.Auth),
+		Sync:              handlers.NewSyncHandler(services.Sync, services.Auth),
+		Usage:             handlers.NewUsageHandler(services.Usage, services.Auth),
+		Plan:              handlers.NewPlanHandler(services.Auth),
 	}
 }
 
@@ -238,7 +291,7 @@ func (a *App) initRouter() error {
 	services := a.initServicesFromRepos(repos)
 	handlers := a.initHandlers(services)
 
-	router := NewRouter(handlers, services, a.db, a.redis, a.config)
+	router := NewRouter(handlers, services, repos, a.db, a.redis, a.config)
 
 	a.router = &http.Server{
 		Addr:         fmt.Sprintf(":%d", a.config.Port),
@@ -289,4 +342,30 @@ func (a *App) Close() error {
 		}
 	}
 	return nil
+}
+
+// GetRepositories returns the repositories (for testing)
+func (a *App) GetRepositories() *Repositories {
+	return a.initRepositories()
+}
+
+// GetServices returns the services (for testing)
+func (a *App) GetServices() *Services {
+	repos := a.initRepositories()
+	return a.initServicesFromRepos(repos)
+}
+
+// GetHandlers returns the handlers (for testing)
+func (a *App) GetHandlers() *Handlers {
+	repos := a.initRepositories()
+	services := a.initServicesFromRepos(repos)
+	return a.initHandlers(services)
+}
+
+// GetRouter returns the HTTP router (for testing)
+func (a *App) GetRouter() http.Handler {
+	repos := a.initRepositories()
+	services := a.initServicesFromRepos(repos)
+	handlers := a.initHandlers(services)
+	return NewRouter(handlers, services, repos, a.db, a.redis, a.config)
 }

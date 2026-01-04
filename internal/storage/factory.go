@@ -39,4 +39,3 @@ func NewStorage(cfg *config.Config) (Storage, error) {
 		return nil, fmt.Errorf("invalid storage type: %s (must be 'local' or 's3')", cfg.StorageType)
 	}
 }
-

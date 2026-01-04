@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/syncrules/backend/internal/domain"
 )
 
 // ContextKey is a custom type for context keys to avoid collisions
@@ -18,7 +19,14 @@ const (
 )
 
 // GetUserIDFromContext extracts user ID from context
+// First tries to get from AuthContext, then falls back to UserIDKey
 func GetUserIDFromContext(ctx context.Context) uuid.UUID {
+	// Try to get from AuthContext first (preferred method)
+	if authCtx, err := domain.GetAuthContext(ctx); err == nil {
+		return authCtx.UserID
+	}
+
+	// Fallback to UserIDKey for backward compatibility
 	if userID, ok := ctx.Value(UserIDKey).(uuid.UUID); ok {
 		return userID
 	}

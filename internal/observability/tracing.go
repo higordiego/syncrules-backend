@@ -9,8 +9,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/exporters/jaeger"
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace"
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/exporters/prometheus"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/metric"
@@ -26,8 +24,10 @@ var (
 	Tracer trace.Tracer
 )
 
-// InitTracing initializes OpenTelemetry tracing with OTLP exporter (via Collector) or Jaeger direct
-func InitTracing(serviceName string, jaegerURL string, otlpEndpoint string, otlpInsecure bool) (func(), error) {
+// InitTracing initializes OpenTelemetry tracing with Jaeger exporter only
+// Traces are sent ONLY to local Jaeger instance - NO external services
+// Prometheus collects metrics via pull from /metrics endpoint
+func InitTracing(serviceName string, jaegerURL string) (func(), error) {
 	// Create resource
 	res, err := resource.New(
 		context.Background(),
@@ -42,42 +42,22 @@ func InitTracing(serviceName string, jaegerURL string, otlpEndpoint string, otlp
 
 	var exp tracesdk.SpanExporter
 
-	// Prefer OTLP Collector if endpoint is provided
-	if otlpEndpoint != "" {
-		// Use OTLP HTTP exporter (goes to OpenTelemetry Collector)
-		opts := []otlptracehttp.Option{
-			otlptracehttp.WithEndpoint(otlpEndpoint),
-		}
-		if otlpInsecure {
-			opts = append(opts, otlptracehttp.WithInsecure())
-		}
-
-		client := otlptracehttp.NewClient(opts...)
-		exp, err = otlptrace.New(context.Background(), client)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create OTLP exporter: %w", err)
-		}
-
-		if Logger != nil {
-			Logger.Info("Using OTLP exporter",
-				zap.String("endpoint", otlpEndpoint),
-				zap.Bool("insecure", otlpInsecure),
-			)
-		}
-	} else if jaegerURL != "" {
-		// Fallback to direct Jaeger exporter
+	// Only use Jaeger if URL is provided (local instance only - no external services)
+	if jaegerURL != "" {
+		// Jaeger exporter - sends traces to local Jaeger instance only
 		exp, err = jaeger.New(jaeger.WithCollectorEndpoint(jaeger.WithEndpoint(jaegerURL)))
 		if err != nil {
 			return nil, fmt.Errorf("failed to create jaeger exporter: %w", err)
 		}
 
 		if Logger != nil {
-			Logger.Info("Using Jaeger direct exporter", zap.String("url", jaegerURL))
+			Logger.Info("Using Jaeger exporter (local instance only - no external services)", zap.String("url", jaegerURL))
 		}
 	} else {
 		// No exporter configured, use no-op tracer
+		// Prometheus will still collect metrics via pull from /metrics endpoint
 		if Logger != nil {
-			Logger.Warn("No tracing exporter configured, using no-op tracer")
+			Logger.Info("No Jaeger URL configured, using no-op tracer. Prometheus will collect metrics via pull from /metrics endpoint.")
 		}
 		Tracer = trace.NewNoopTracerProvider().Tracer(serviceName)
 		return func() {}, nil

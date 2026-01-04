@@ -113,4 +113,3 @@ func (s *LocalStorage) GetURL(ctx context.Context, key string) (string, error) {
 	// In production, you might want to return a full URL if serving files via HTTP
 	return key, nil
 }
-

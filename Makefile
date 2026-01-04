@@ -1,4 +1,4 @@
-.PHONY: help setup up down run build clean-bin test clean migrate-up migrate-down docker-build docker-run dev verify-build
+.PHONY: help setup up down run build clean-bin test clean migrate-up migrate-down docker-build docker-run dev verify-build swagger lint clean-code
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2)
@@ -40,10 +40,30 @@ db-create: ## Cria o banco de dados
 
 migrate-up: db-create ## Executa migrações do banco de dados
 	@echo "$(GREEN)Executando migrações...$(RESET)"
-	@docker-compose exec -T postgres psql -U postgres -d syncrules -f /migrations/001_initial_schema.sql || \
-		cat migrations/001_initial_schema.sql | docker-compose exec -T postgres psql -U postgres -d syncrules
+	@cat migrations/001_initial_schema.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 001 pode já estar aplicada$(RESET)"
 	@cat migrations/002_audit_logs.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
-		echo "$(YELLOW)Migração de audit_logs pode já estar aplicada$(RESET)"
+		echo "$(YELLOW)Migração 002 pode já estar aplicada$(RESET)"
+	@cat migrations/003_accounts_and_projects.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 003 pode já estar aplicada$(RESET)"
+	@cat migrations/004_invites.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 004 pode já estar aplicada$(RESET)"
+	@cat migrations/005_group_accounts.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 005 pode já estar aplicada$(RESET)"
+	@cat migrations/006_folders_rules_dragdrop.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 006 pode já estar aplicada$(RESET)"
+	@cat migrations/007_relax_folder_ownership.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 007 pode já estar aplicada$(RESET)"
+	@cat migrations/008_folder_project_shares.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 008 pode já estar aplicada$(RESET)"
+	@cat migrations/009_remove_inheritance_mode.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 009 pode já estar aplicada$(RESET)"
+	@cat migrations/010_drop_audit_logs.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 010 pode já estar aplicada$(RESET)"
+	@cat migrations/011_mcp_key_projects.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 011 pode já estar aplicada$(RESET)"
+	@cat migrations/012_enforce_account_scoped_uniqueness.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || \
+		echo "$(YELLOW)Migração 012 pode já estar aplicada$(RESET)"
 	@echo "$(GREEN)Migrações executadas com sucesso!$(RESET)"
 
 migrate-down: ## Reverte migrações (cuidado!)
@@ -71,7 +91,7 @@ deps: ## Instala dependências Go
 build: clean-bin ## Compila a aplicação (limpa binário anterior)
 	@echo "$(GREEN)Compilando aplicação...$(RESET)"
 	@go mod tidy
-	@go build -o bin/api cmd/api/main.go
+	@go build -o bin/api ./cmd/api
 	@if [ -f bin/api ]; then \
 		chmod +x bin/api; \
 		echo "$(GREEN)Build concluído: bin/api$(RESET)"; \
@@ -118,8 +138,8 @@ fmt: ## Formata o código
 	@echo "$(GREEN)Formatando código...$(RESET)"
 	@go fmt ./...
 
-lint: ## Executa linter
-	@echo "$(GREEN)Executando linter...$(RESET)"
+lint-golangci: ## Executa golangci-lint
+	@echo "$(GREEN)Executando golangci-lint...$(RESET)"
 	@golangci-lint run || echo "$(YELLOW)Linter não instalado. Instale com: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest$(RESET)"
 
 vet: ## Executa go vet
@@ -164,6 +184,31 @@ health: ## Verifica saúde dos serviços
 
 verify-tracing: ## Verifica se o tracing está funcionando
 	@./scripts/verify-tracing.sh
+
+swagger: ## Gera documentação Swagger/OpenAPI
+	@echo "$(GREEN)Gerando documentação Swagger...$(RESET)"
+	@export PATH=$$PATH:$$(go env GOPATH)/bin && \
+	swag init -g cmd/api/main.go -o ./docs --parseDependency --parseInternal || \
+	(echo "$(YELLOW)swag CLI não encontrado. Instalando...$(RESET)" && \
+	go install github.com/swaggo/swag/cmd/swag@latest && \
+	export PATH=$$PATH:$$(go env GOPATH)/bin && \
+	swag init -g cmd/api/main.go -o ./docs --parseDependency --parseInternal)
+	@echo "$(GREEN)Documentação Swagger gerada em ./docs$(RESET)"
+	@echo "$(YELLOW)Acesse: http://localhost:3001/swagger/index.html$(RESET)"
+
+lint: ## Executa ferramentas de linting e formatação
+	@echo "$(GREEN)Executando go fmt...$(RESET)"
+	@go fmt ./...
+	@echo "$(GREEN)Executando goimports...$(RESET)"
+	@export PATH=$$PATH:$$(go env GOPATH)/bin && goimports -w .
+	@echo "$(GREEN)Executando go vet...$(RESET)"
+	@go vet ./... 2>&1 | grep -v "internal/tests" || true
+	@echo "$(GREEN)Executando staticcheck...$(RESET)"
+	@export PATH=$$PATH:$$(go env GOPATH)/bin && staticcheck ./... 2>&1 | grep -v "internal/tests\|deprecated\|SA1019" || true
+	@echo "$(GREEN)Linting concluído!$(RESET)"
+
+clean-code: lint ## Limpa e formata todo o código
+	@echo "$(GREEN)Limpeza de código concluída!$(RESET)"
 
 # Quick start
 start: setup run ## Setup completo e executa aplicação

@@ -19,7 +19,11 @@ const (
 	// Not found errors
 	ErrCodeNotFound ErrorCode = "NOT_FOUND"
 
+	// Conflict errors
+	ErrCodeConflict ErrorCode = "CONFLICT"
+
 	// Validation errors
+	ErrCodeValidation      ErrorCode = "VALIDATION_ERROR"
 	ErrCodeValidationError ErrorCode = "VALIDATION_ERROR"
 
 	// Limit errors

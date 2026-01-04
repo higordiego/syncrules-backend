@@ -42,10 +42,9 @@ type Config struct {
 	EncryptionKey string
 
 	// Observability
-	JaegerURL    string
-	OTLPEndpoint string // OpenTelemetry Collector endpoint
-	OTLPInsecure bool   // Use insecure connection for OTLP
-	LogLevel     string
+	JaegerURL string // Jaeger URL for trace collection (pull-based)
+	LogLevel  string
+	Version   string // Application version
 
 	// Feature Flags
 	EnableFileStorage bool
@@ -73,10 +72,9 @@ func Load() (*Config, error) {
 		AWSSecretAccessKey:   getEnv("AWS_SECRET_ACCESS_KEY", ""),
 		S3Bucket:             getEnv("AWS_S3_BUCKET", ""),
 		EncryptionKey:        getEnv("ENCRYPTION_KEY", ""),
-		JaegerURL:            getEnv("JAEGER_URL", ""),
-		OTLPEndpoint:         getEnv("OTLP_ENDPOINT", "http://localhost:4318"),
-		OTLPInsecure:         getEnvBool("OTLP_INSECURE", true),
+		JaegerURL:            getEnv("JAEGER_URL", ""), // Optional - Jaeger collects traces via pull
 		LogLevel:             getEnv("LOG_LEVEL", "info"),
+		Version:              getEnv("VERSION", "1.0.0"),
 		EnableFileStorage:    getEnvBool("ENABLE_FILE_STORAGE", false),
 	}
 

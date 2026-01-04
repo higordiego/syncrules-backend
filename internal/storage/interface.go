@@ -30,4 +30,3 @@ type Storage interface {
 	// GetURL returns the URL/path for accessing a file
 	GetURL(ctx context.Context, key string) (string, error)
 }
-

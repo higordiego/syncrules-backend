@@ -133,4 +133,3 @@ func (s *S3Storage) GetURL(ctx context.Context, key string) (string, error) {
 
 	return url, nil
 }
-

@@ -23,6 +23,15 @@ func NewUsageHandler(usageService *service.UsageService, authService *service.Au
 }
 
 // GetStats gets usage statistics
+// @Summary      Get usage stats
+// @Description  Get usage statistics for the current user
+// @Tags         usage
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}  "Usage stats retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /usage/stats [get]
 func (h *UsageHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	stats, err := h.usageService.GetStats(r.Context(), userID)
@@ -39,6 +48,15 @@ func (h *UsageHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetLimits gets plan limits
+// @Summary      Get usage limits
+// @Description  Get plan limits for the current user
+// @Tags         usage
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}  "Usage limits retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /usage/limits [get]
 func (h *UsageHandler) GetLimits(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	limits, err := h.usageService.GetLimits(r.Context(), userID)
@@ -58,6 +76,16 @@ func (h *UsageHandler) GetLimits(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetHistory gets usage history
+// @Summary      Get usage history
+// @Description  Get usage history for the current user
+// @Tags         usage
+// @Accept       json
+// @Produce      json
+// @Param        period query string false "Period (default: month)"
+// @Success      200  {object}  map[string]interface{}  "Usage history retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /usage/history [get]
 func (h *UsageHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	period := r.URL.Query().Get("period")

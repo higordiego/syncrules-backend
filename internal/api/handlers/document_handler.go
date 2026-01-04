@@ -26,6 +26,17 @@ func NewDocumentHandler(documentService *service.DocumentService, authService *s
 }
 
 // ListDocuments lists documents
+// @Summary      List documents
+// @Description  List documents with optional filters (parentId, type)
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        parentId query string false "Parent document ID"
+// @Param        type query string false "Document type filter"
+// @Success      200  {object}  map[string]interface{}  "Documents retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents [get]
 func (h *DocumentHandler) ListDocuments(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	parentIDStr := r.URL.Query().Get("parentId")
@@ -58,6 +69,18 @@ func (h *DocumentHandler) ListDocuments(w http.ResponseWriter, r *http.Request) 
 }
 
 // GetDocument gets a document by ID
+// @Summary      Get document by ID
+// @Description  Retrieve a document by its ID
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Document ID"
+// @Success      200  {object}  map[string]interface{}  "Document retrieved successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid document ID"
+// @Failure      404  {object}  map[string]interface{}  "Document not found"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/{id} [get]
 func (h *DocumentHandler) GetDocument(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -81,6 +104,17 @@ func (h *DocumentHandler) GetDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateDocument creates a new document
+// @Summary      Create document
+// @Description  Create a new document
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        request body domain.Document true "Document creation request"
+// @Success      201  {object}  map[string]interface{}  "Document created successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents [post]
 func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 
@@ -104,6 +138,18 @@ func (h *DocumentHandler) CreateDocument(w http.ResponseWriter, r *http.Request)
 }
 
 // UpdateDocument updates a document
+// @Summary      Update document
+// @Description  Update an existing document
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Document ID"
+// @Param        request body domain.Document true "Document update request"
+// @Success      200  {object}  map[string]interface{}  "Document updated successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/{id} [put]
 func (h *DocumentHandler) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -132,6 +178,17 @@ func (h *DocumentHandler) UpdateDocument(w http.ResponseWriter, r *http.Request)
 }
 
 // DeleteDocument deletes a document
+// @Summary      Delete document
+// @Description  Delete a document by ID
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Document ID"
+// @Success      200  {object}  map[string]interface{}  "Document deleted successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid document ID"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/{id} [delete]
 func (h *DocumentHandler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -159,6 +216,17 @@ func (h *DocumentHandler) DeleteDocument(w http.ResponseWriter, r *http.Request)
 }
 
 // GetDocumentPath gets the breadcrumb path for a document
+// @Summary      Get document path
+// @Description  Get the breadcrumb path for a document
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Document ID"
+// @Success      200  {object}  map[string]interface{}  "Document path retrieved successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid document ID"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/{id}/path [get]
 func (h *DocumentHandler) GetDocumentPath(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -182,6 +250,18 @@ func (h *DocumentHandler) GetDocumentPath(w http.ResponseWriter, r *http.Request
 }
 
 // MoveDocument moves a document
+// @Summary      Move document
+// @Description  Move a document to a different parent
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "Document ID"
+// @Param        request body object true "Move document request" SchemaExample({"parentId": "uuid"})
+// @Success      200  {object}  map[string]interface{}  "Document moved successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/{id}/move [post]
 func (h *DocumentHandler) MoveDocument(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -212,6 +292,17 @@ func (h *DocumentHandler) MoveDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 // SearchDocuments searches documents
+// @Summary      Search documents
+// @Description  Search for documents by query
+// @Tags         documents
+// @Accept       json
+// @Produce      json
+// @Param        q query string true "Search query"
+// @Success      200  {object}  map[string]interface{}  "Documents found"
+// @Failure      400  {object}  map[string]interface{}  "Query parameter required"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /documents/search [get]
 func (h *DocumentHandler) SearchDocuments(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	query := r.URL.Query().Get("q")

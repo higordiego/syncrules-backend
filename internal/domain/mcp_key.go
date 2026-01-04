@@ -6,18 +6,32 @@ import (
 	"github.com/google/uuid"
 )
 
+// MCPKeyScope represents the scope of an MCP key
+type MCPKeyScope string
+
+const (
+	MCPKeyScopeAllProjects MCPKeyScope = "all_projects"
+	MCPKeyScopeAccount     MCPKeyScope = "account"
+	MCPKeyScopeProject     MCPKeyScope = "project"
+)
+
 // MCPKey represents an MCP API key
 type MCPKey struct {
-	ID           uuid.UUID  `json:"id"`
-	UserID       uuid.UUID  `json:"userId"`
-	Name         string     `json:"name"`
-	KeyEncrypted string     `json:"-"`   // Encrypted key value
-	KeyHash      string     `json:"-"`   // Hash for validation
-	KeyMasked    string     `json:"key"` // Masked key for display
-	Description  *string    `json:"description"`
-	LastUsed     *time.Time `json:"lastUsed"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	ID           uuid.UUID   `json:"id"`
+	UserID       uuid.UUID   `json:"userId"`
+	Name         string      `json:"name"`
+	KeyEncrypted string      `json:"-"`   // Encrypted key value
+	KeyHash      string      `json:"-"`   // Hash for validation
+	KeyMasked    string      `json:"key"` // Masked key for display
+	Description  *string     `json:"description"`
+	Scope        MCPKeyScope `json:"scope"`
+	AccountID    *uuid.UUID  `json:"accountId,omitempty"`  // Single account (deprecated, use AccountIDs)
+	AccountIDs   []uuid.UUID `json:"accountIds,omitempty"` // Multiple accounts
+	ProjectID    *uuid.UUID  `json:"projectId,omitempty"`  // Single project (deprecated, use ProjectIDs)
+	ProjectIDs   []uuid.UUID `json:"projectIds,omitempty"` // Multiple projects
+	LastUsed     *time.Time  `json:"lastUsed"`
+	CreatedAt    time.Time   `json:"createdAt"`
+	UpdatedAt    time.Time   `json:"updatedAt"`
 }
 
 // MaskKey masks the key for display (shows first 4 and last 4 characters)

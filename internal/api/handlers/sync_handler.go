@@ -26,6 +26,15 @@ func NewSyncHandler(syncService *service.SyncService, authService *service.AuthS
 }
 
 // GetSettings gets MCP settings
+// @Summary      Get sync settings
+// @Description  Get sync settings for the current user
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}  "Settings retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/settings [get]
 func (h *SyncHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	settings, err := h.syncService.GetSettings(r.Context(), userID)
@@ -42,6 +51,17 @@ func (h *SyncHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateSettings updates MCP settings
+// @Summary      Update sync settings
+// @Description  Update sync settings for the current user
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Param        request body object true "Settings update request" SchemaExample({"serverUrl": "https://example.com"})
+// @Success      200  {object}  map[string]interface{}  "Settings updated successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/settings [put]
 func (h *SyncHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 
@@ -67,6 +87,15 @@ func (h *SyncHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListIDEConnections lists IDE connections
+// @Summary      List IDE connections
+// @Description  List all IDE connections for the current user
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}  "IDE connections retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/ide-connections [get]
 func (h *SyncHandler) ListIDEConnections(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	connections, err := h.syncService.ListIDEConnections(r.Context(), userID)
@@ -83,6 +112,17 @@ func (h *SyncHandler) ListIDEConnections(w http.ResponseWriter, r *http.Request)
 }
 
 // CreateIDEConnection creates an IDE connection
+// @Summary      Create IDE connection
+// @Description  Create a new IDE connection
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Param        request body domain.IDEConnection true "IDE connection creation request"
+// @Success      201  {object}  map[string]interface{}  "IDE connection created successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/ide-connections [post]
 func (h *SyncHandler) CreateIDEConnection(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 
@@ -106,6 +146,18 @@ func (h *SyncHandler) CreateIDEConnection(w http.ResponseWriter, r *http.Request
 }
 
 // UpdateIDEConnection updates an IDE connection
+// @Summary      Update IDE connection
+// @Description  Update an existing IDE connection
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "IDE Connection ID"
+// @Param        request body domain.IDEConnection true "IDE connection update request"
+// @Success      200  {object}  map[string]interface{}  "IDE connection updated successfully"
+// @Failure      400  {object}  map[string]interface{}  "Validation error"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/ide-connections/{id} [put]
 func (h *SyncHandler) UpdateIDEConnection(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -134,6 +186,17 @@ func (h *SyncHandler) UpdateIDEConnection(w http.ResponseWriter, r *http.Request
 }
 
 // DeleteIDEConnection deletes an IDE connection
+// @Summary      Delete IDE connection
+// @Description  Delete an IDE connection by ID
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Param        id path string true "IDE Connection ID"
+// @Success      200  {object}  map[string]interface{}  "IDE connection deleted successfully"
+// @Failure      400  {object}  map[string]interface{}  "Invalid connection ID"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/ide-connections/{id} [delete]
 func (h *SyncHandler) DeleteIDEConnection(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	vars := mux.Vars(r)
@@ -156,6 +219,16 @@ func (h *SyncHandler) DeleteIDEConnection(w http.ResponseWriter, r *http.Request
 }
 
 // TriggerSync triggers a manual sync
+// @Summary      Trigger sync
+// @Description  Trigger a manual sync operation
+// @Tags         sync
+// @Accept       json
+// @Produce      json
+// @Param        request body object false "Sync trigger request" SchemaExample({"ideId": "vscode"})
+// @Success      200  {object}  map[string]interface{}  "Sync triggered successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /sync/sync [post]
 func (h *SyncHandler) TriggerSync(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 

@@ -71,9 +71,10 @@ done
 echo -e "${GREEN}📦 Criando banco de dados...${NC}"
 docker-compose exec -T postgres psql -U postgres -c "CREATE DATABASE syncrules;" 2>/dev/null || echo -e "${YELLOW}⚠️  Banco de dados já existe${NC}"
 
-# Executa migrações
-echo -e "${GREEN}📊 Executando migrações...${NC}"
-cat migrations/001_initial_schema.sql | docker-compose exec -T postgres psql -U postgres -d syncrules
+# Executa migration consolidada
+echo -e "${GREEN}📊 Executando migration consolidada...${NC}"
+cat migrations/001_complete_schema.sql | docker-compose exec -T postgres psql -U postgres -d syncrules || echo -e "${YELLOW}⚠️  Migration pode já estar aplicada${NC}"
+echo -e "${GREEN}✓ Migration executada!${NC}"
 
 # Instala dependências Go
 echo -e "${GREEN}📥 Instalando dependências Go...${NC}"

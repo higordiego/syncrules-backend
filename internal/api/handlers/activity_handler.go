@@ -25,6 +25,18 @@ func NewActivityHandler(activityService *service.ActivityService, authService *s
 }
 
 // ListActivities lists activities
+// @Summary      List activities
+// @Description  List activities with optional filters (type, page, limit)
+// @Tags         activities
+// @Accept       json
+// @Produce      json
+// @Param        type query string false "Activity type filter"
+// @Param        page query int false "Page number"
+// @Param        limit query int false "Items per page"
+// @Success      200  {object}  map[string]interface{}  "Activities retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /activities [get]
 func (h *ActivityHandler) ListActivities(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 
@@ -54,6 +66,15 @@ func (h *ActivityHandler) ListActivities(w http.ResponseWriter, r *http.Request)
 }
 
 // GetStats gets usage statistics
+// @Summary      Get activity stats
+// @Description  Get activity statistics for the current user
+// @Tags         activities
+// @Accept       json
+// @Produce      json
+// @Success      200  {object}  map[string]interface{}  "Stats retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /activities/stats [get]
 func (h *ActivityHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	stats, err := h.activityService.GetStats(r.Context(), userID)
@@ -70,6 +91,16 @@ func (h *ActivityHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetHistory gets request history
+// @Summary      Get activity history
+// @Description  Get request history for the current user
+// @Tags         activities
+// @Accept       json
+// @Produce      json
+// @Param        days query int false "Number of days (default: all)"
+// @Success      200  {object}  map[string]interface{}  "History retrieved successfully"
+// @Security     BearerAuth
+// @Security     AccountID
+// @Router       /activities/history [get]
 func (h *ActivityHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserIDFromRequest(r)
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))

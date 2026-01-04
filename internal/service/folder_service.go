@@ -11,11 +11,10 @@ import (
 
 // FolderService handles folder business logic
 type FolderService struct {
-	folderRepo   repository.FolderRepository
-	projectRepo  repository.ProjectRepository
-	accountRepo  repository.AccountRepository
-	ruleRepo     repository.RuleRepository
-	auditService *AuditService
+	folderRepo  repository.FolderRepository
+	projectRepo repository.ProjectRepository
+	accountRepo repository.AccountRepository
+	ruleRepo    repository.RuleRepository
 }
 
 // NewFolderService creates a new folder service
@@ -24,14 +23,13 @@ func NewFolderService(
 	projectRepo repository.ProjectRepository,
 	accountRepo repository.AccountRepository,
 	ruleRepo repository.RuleRepository,
-	auditService *AuditService,
+
 ) *FolderService {
 	return &FolderService{
-		folderRepo:   folderRepo,
-		projectRepo:  projectRepo,
-		accountRepo:  accountRepo,
-		ruleRepo:     ruleRepo,
-		auditService: auditService,
+		folderRepo:  folderRepo,
+		projectRepo: projectRepo,
+		accountRepo: accountRepo,
+		ruleRepo:    ruleRepo,
 	}
 }
 
@@ -101,15 +99,6 @@ func (s *FolderService) CreateFolder(ctx context.Context, req CreateFolderReques
 		return nil, domain.NewAppError(domain.ErrCodeInternal, "Failed to create folder").WithError(err)
 	}
 
-	// Audit Log
-	// Based on my view of domain/audit_log.go, they were MISSING.
-	// I must pause and add them first.
-
-	// Actually, wait. I should check if I missed them in view_file.
-	// Lines 23-28: DocumentCreate, DocumentMove...
-	// No Folder or Rule.
-
-	// I WILL CREATE A NEW TASK TO FIX DOMAIN FIRST.
 	return folder, nil
 }
 
@@ -238,9 +227,6 @@ func (s *FolderService) SyncFolderFromAccount(ctx context.Context, accountFolder
 		}
 	}
 
-	// Audit Log
-	_ = s.auditService.LogSimple(ctx, &userID, domain.AuditActionFolderSync, domain.ResourceTypeFolder, &syncedFolder.ID, nil)
-
 	return syncedFolder, nil
 }
 
@@ -335,9 +321,6 @@ func (s *FolderService) DeleteFolder(ctx context.Context, folderID uuid.UUID, us
 		return domain.NewAppError(domain.ErrCodeInternal, "Failed to delete folder").WithError(err)
 	}
 
-	// Audit Log
-	_ = s.auditService.LogSimple(ctx, &userID, domain.AuditActionFolderDelete, domain.ResourceTypeFolder, &folderID, nil)
-
 	return nil
 }
 
@@ -366,9 +349,6 @@ func (s *FolderService) DetachFolder(ctx context.Context, folderID uuid.UUID, us
 	if err := s.folderRepo.DetachFolder(ctx, folderID); err != nil {
 		return err
 	}
-
-	// Audit Log
-	_ = s.auditService.LogSimple(ctx, &userID, domain.AuditActionFolderDetach, domain.ResourceTypeFolder, &folderID, nil)
 
 	return nil
 }
@@ -489,11 +469,29 @@ func (s *FolderService) MoveFolder(ctx context.Context, folderID uuid.UUID, newP
 		return domain.NewAppError(domain.ErrCodeForbidden, "User is not a member of this account").WithError(err)
 	}
 
-	// 4. Cycle detection
+	// 4. Cycle detection and shared folder validation
 	if newParentID != nil {
 		// Cannot move into itself
 		if *newParentID == folderID {
 			return domain.NewAppError(domain.ErrCodeValidation, "Cannot move folder into itself")
+		}
+
+		// Get target parent folder
+		targetParent, err := s.folderRepo.GetByID(ctx, *newParentID)
+		if err != nil {
+			return domain.NewAppError(domain.ErrCodeNotFound, "Target parent folder not found").WithError(err)
+		}
+
+		// Check if target parent is a shared folder (account-level folder shared with project)
+		// Shared folders have accountId but projectId is null when viewed in a project
+		if targetParent.AccountID != nil && targetParent.ProjectID == nil {
+			isShared, err := s.folderRepo.IsSharedWithAnyProject(ctx, *newParentID)
+			if err != nil {
+				return domain.NewAppError(domain.ErrCodeInternal, "Failed to check folder sharing status").WithError(err)
+			}
+			if isShared {
+				return domain.NewAppError(domain.ErrCodeValidation, "Cannot move folder into a shared folder. Shared folders are read-only.")
+			}
 		}
 
 		// Check if new parent is a descendant of the folder
@@ -655,14 +653,6 @@ func (s *FolderService) ShareFolderWithProjects(ctx context.Context, folderID uu
 	}
 
 	// 4. Audit log
-	if s.auditService != nil {
-		metadata := &domain.AuditMetadata{
-			Additional: map[string]interface{}{
-				"projectIds": projectIDs,
-			},
-		}
-		_ = s.auditService.LogSimple(ctx, &userID, domain.AuditActionFolderUpdate, domain.ResourceTypeFolder, &folderID, metadata)
-	}
 
 	return nil
 }
@@ -692,14 +682,6 @@ func (s *FolderService) UnshareFolderFromProject(ctx context.Context, folderID u
 	}
 
 	// 4. Audit log
-	if s.auditService != nil {
-		metadata := &domain.AuditMetadata{
-			Additional: map[string]interface{}{
-				"projectId": projectID,
-			},
-		}
-		_ = s.auditService.LogSimple(ctx, &userID, domain.AuditActionFolderUpdate, domain.ResourceTypeFolder, &folderID, metadata)
-	}
 
 	return nil
 }
