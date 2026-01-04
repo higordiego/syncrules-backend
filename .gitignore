@@ -24,6 +24,10 @@ go.work
 .env
 .env.local
 .env.*.local
+.env.backup
+.env.update.txt
+*.backup
+*.update.txt
 
 # IDE
 .idea/
